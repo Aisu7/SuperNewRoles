@@ -93,8 +93,9 @@ public abstract class CustomButtonBase : AbilityBase
         if (player == null || player.inVent || HudManager.Instance.IsIntroDisplayed)
             return false;
 
-        bool isTraversing = player.onLadder || player.inMovingPlat ||
-            ShipStatus.Instance?.TryCast<FungleShipStatus>()?.Zipline?.playerIdHands.ContainsKey(player.PlayerId) == true;
+        // ジップラインも移動開始・終了時に inMovingPlat を更新する。
+        // playerIdHands には降りた後もエントリが残るため、移動中の判定には使わない。
+        bool isTraversing = player.onLadder || player.inMovingPlat;
         return isTraversing ? GameSettingOptions.DecreaseAbilityCooldownDuringTraversal : player.moveable;
     }
 
@@ -378,7 +379,12 @@ public abstract class CustomButtonBase : AbilityBase
     public override void DetachToLocalPlayer()
     {
         base.DetachToLocalPlayer();
-        GameObject.Destroy(actionButton.gameObject);
+        if (actionButton != null)
+        {
+            // Destroy はフレーム末まで遅延するため、役職変更で新しいボタンを作る前に隠す。
+            SetActive(false);
+            GameObject.Destroy(actionButton.gameObject);
+        }
     }
     public void SetInitialCooldown()
     {
