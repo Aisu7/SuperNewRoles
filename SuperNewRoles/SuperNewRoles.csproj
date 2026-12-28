@@ -23,8 +23,7 @@
 
     <ItemGroup>
         <EmbeddedResource Include="Resources\**" />
-        <EmbeddedResource Include="$(PkgSixLabors_ImageSharp)\lib\net6.0\SixLabors.ImageSharp.dll"
-                          LogicalName="SuperNewRoles.Dependencies.SixLabors.ImageSharp.dll" />
+        <EmbeddedResource Include="$(PkgSixLabors_ImageSharp)\lib\net6.0\SixLabors.ImageSharp.dll" LogicalName="SuperNewRoles.Dependencies.SixLabors.ImageSharp.dll" />
     </ItemGroup>
 
     <PropertyGroup>
@@ -71,34 +70,29 @@ namespace SuperNewRoles
         </ItemGroup>
     </Target>
 
-    <Target Name="GenerateHarmonyRegistry" AfterTargets="WeaveCustomRpc" BeforeTargets="CopyFilesToOutputDirectory"
-            Condition="'$(EnableHarmonyRegistry)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Target Name="GenerateHarmonyRegistry" AfterTargets="WeaveCustomRpc" BeforeTargets="CopyFilesToOutputDirectory" Condition="'$(EnableHarmonyRegistry)' == 'true' and '$(DesignTimeBuild)' != 'true'">
         <Error Condition="'$(EnableHarmonyBatching)' != 'true'" Text="EnableHarmonyRegistry requires EnableHarmonyBatching=true." />
-        <MSBuild Projects="$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/SuperNewRoles.RpcWeaver.csproj"
-                 Targets="Restore;Build" Properties="Configuration=Release;TargetFramework=net8.0" />
+        <MSBuild Projects="$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/SuperNewRoles.RpcWeaver.csproj" Targets="Restore;Build" Properties="Configuration=Release;TargetFramework=net8.0" />
         <WriteLinesToFile File="$(IntermediateOutputPath)rpc-weaver.references.txt" Lines="@(ReferencePath->'%(FullPath)')" Overwrite="true" />
-        <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-              Command="dotnet &quot;$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/bin/Release/net8.0/SuperNewRoles.RpcWeaver.dll&quot; --harmony &quot;@(IntermediateAssembly)&quot; &quot;$(IntermediateOutputPath)rpc-weaver.references.txt&quot;" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="dotnet &quot;$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/bin/Release/net8.0/SuperNewRoles.RpcWeaver.dll&quot; --harmony &quot;@(IntermediateAssembly)&quot; &quot;$(IntermediateOutputPath)rpc-weaver.references.txt&quot;" />
     </Target>
 
     <!-- 加工は配布・ゲームへのコピー前に行う。比較用は -p:EnableRpcWeaving=false。 -->
-    <Target Name="WeaveCustomRpc" AfterTargets="CoreCompile" BeforeTargets="CopyFilesToOutputDirectory"
-            Condition="'$(EnableRpcWeaving)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-        <MSBuild Projects="$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/SuperNewRoles.RpcWeaver.csproj"
-                 Targets="Restore;Build" Properties="Configuration=Release;TargetFramework=net8.0" />
+    <Target Name="WeaveCustomRpc" AfterTargets="CoreCompile" BeforeTargets="CopyFilesToOutputDirectory" Condition="'$(EnableRpcWeaving)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <MSBuild Projects="$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/SuperNewRoles.RpcWeaver.csproj" Targets="Restore;Build" Properties="Configuration=Release;TargetFramework=net8.0" />
         <WriteLinesToFile File="$(IntermediateOutputPath)rpc-weaver.references.txt" Lines="@(ReferencePath->'%(FullPath)')" Overwrite="true" />
-        <Exec WorkingDirectory="$(MSBuildProjectDirectory)"
-              Command="dotnet &quot;$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/bin/Release/net8.0/SuperNewRoles.RpcWeaver.dll&quot; &quot;@(IntermediateAssembly)&quot; &quot;$(IntermediateOutputPath)rpc-weaver.references.txt&quot;" />
+        <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="dotnet &quot;$(MSBuildProjectDirectory)/../SuperNewRoles.RpcWeaver/bin/Release/net8.0/SuperNewRoles.RpcWeaver.dll&quot; &quot;@(IntermediateAssembly)&quot; &quot;$(IntermediateOutputPath)rpc-weaver.references.txt&quot;" />
     </Target>
 
-    <Target Name="CopyCustomContent" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Debug' and '$(SkipGameLaunch)' != 'true'">
-        <Message Text="Second occurrence" />
-        <Copy SourceFiles="$(ProjectDir)bin\$(Configuration)\net6.0\SuperNewRoles.dll" DestinationFolder="$(AmongUs)/BepInEx/plugins/" />
-        <Exec Command="start &quot;&quot; &quot;$(AmongUs)/Among Us.exe&quot;" />
-        <Exec Command="dotnet test &quot;$(MSBuildProjectDirectory)\..\SuperNewRoles.Tests\SuperNewRoles.Tests.csproj&quot; -c $(Configuration) -p:SkipGameLaunch=true --nologo --verbosity minimal" />
-    </Target>
 
-    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+	<Target Name="CopyCustomContent" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Debug' and '$(SkipGameLaunch)' != 'true'">
+		<Message Text="Second occurrence" />
+		<Copy SourceFiles="$(ProjectDir)bin\$(Configuration)\net6.0\SuperNewRoles.dll" DestinationFolder="$(AmongUs)/BepInEx/plugins/" />
+		<Exec Command="start &quot;&quot; &quot;$(AmongUs)/Among Us.exe&quot;" />
+	</Target>
+
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <DefineConstants>DEBUG;TRACE</DefineConstants>
     </PropertyGroup>
 

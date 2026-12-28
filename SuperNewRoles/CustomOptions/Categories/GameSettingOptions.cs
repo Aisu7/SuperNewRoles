@@ -96,6 +96,8 @@ public enum InitialCooldownType
 public enum AprilFoolsOutfitType
 {
     None,
+    Horse,
+    AlongUs,
 
 }
 
