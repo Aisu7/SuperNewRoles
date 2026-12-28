@@ -21,6 +21,13 @@ namespace SuperNewRoles.Modules;
 public class CustomRPCAttribute : Attribute
 {
     public bool OnlyOtherPlayer { get; }
+    public bool HostOnly { get; set; }
+    /// <summary>
+    /// 本人の分だけを報告するRPC用。受信時に第1引数のExPlayerControlと、
+    /// RPCを受け取ったPlayerControl（送信側が指定したNetId）との不一致を拒否する。
+    /// 通信相手の認証や報告内容の正しさまでは保証しない。
+    /// </summary>
+    public bool RequireSenderAsFirstArgument { get; set; }
     public CustomRPCAttribute(bool onlyOtherPlayer = false)
     {
         OnlyOtherPlayer = onlyOtherPlayer;
@@ -88,6 +95,8 @@ public static class CustomRPCManager
     /// キャッシュ用：インスタンスメソッドかどうか
     /// </summary>
     private static HashSet<MethodBase> InstanceMethodSet = new();
+    private static readonly HashSet<MethodBase> HostOnlyMethods = new();
+    private static readonly HashSet<MethodBase> SenderCheckedMethods = new();
 
     private const byte SNRBaseRpcId = byte.MaxValue - 1;
     /// <summary>
@@ -343,6 +352,8 @@ public static class CustomRPCManager
         // キャッシュにメソッド情報を登録
         RpcIdsByMethod[method] = id;
         OnlyOtherFlagsByMethod[method] = attribute.OnlyOtherPlayer;
+        if (attribute.HostOnly) HostOnlyMethods.Add(method);
+        if (attribute.RequireSenderAsFirstArgument) SenderCheckedMethods.Add(method);
         ParamTypesByMethod[method] = paramTypes; // 事前取得したパラメータ型を使用
         if (!method.IsStatic && typeof(AbilityBase).IsAssignableFrom(method.DeclaringType))
         {
@@ -467,7 +478,7 @@ public static class CustomRPCManager
         /// <summary>
         /// RPC受信後に呼び出されるメソッド
         /// </summary>
-        public static void Postfix(byte callId, MessageReader reader)
+        public static void Postfix(PlayerControl __instance, byte callId, MessageReader reader)
         {
             // 移動RPCは出さない。SNR 本体は内側の rpcId だけを残す。
             if (callId != SNRNetworkTransformRpc && callId != SNRRpcId)
@@ -485,6 +496,10 @@ public static class CustomRPCManager
                             Logger.Warning($"Unknown RPC method ID: {id}");
                             return;
                         }
+
+                        if (HostOnlyMethods.Contains(method) && (__instance == null ||
+                            AmongUsClient.Instance == null || __instance.OwnerId != AmongUsClient.Instance.HostId))
+                            return;
 
                         // プレイヤー接続状態をチェック
                         if (PlayerControl.LocalPlayer == null || PlayerControl.AllPlayerControls == null)
@@ -521,6 +536,10 @@ public static class CustomRPCManager
                             }
                         }
 
+                        if (__instance == null) return;
+                        if (SenderCheckedMethods.Contains(method) &&
+                            (argsRecv.Length == 0 || argsRecv[0] is not ExPlayerControl sender || sender.Player != __instance))
+                            return;
                         ReceivedRpcMethod = method;
                         try
                         {
@@ -541,7 +560,7 @@ public static class CustomRPCManager
                     }
                     break;
                 case SNRSyncVersionRpc:
-                    SyncVersion.ReceivedSyncVersion(reader);
+                    SyncVersion.ReceivedSyncVersion(__instance, reader);
                     break;
                 case SNRNetworkTransformRpc:
                     ModdedNetworkTransform.ReceivedNetworkTransform(reader);

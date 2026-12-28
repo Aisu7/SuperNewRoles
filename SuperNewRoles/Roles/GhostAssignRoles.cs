@@ -96,6 +96,33 @@ public class GhostAssignRole
                 }*/
     }
 
+    internal static void RestoreAfterMoiraSwap(ExPlayerControl recipient, GhostRoleId incoming)
+    {
+        if (recipient.IsDead())
+        {
+            recipient.SetGhostRole(incoming);
+            return;
+        }
+
+        ReleaseGhostRole(recipient, incoming);
+    }
+
+    internal static void ReleaseGhostRole(ExPlayerControl recipient, GhostRoleId released)
+    {
+        recipient.SetGhostRole(GhostRoleId.None);
+        if (released == GhostRoleId.None || !AmongUsClient.Instance.AmHost ||
+            !GhostRolePlayerNum.TryGetValue(released, out int assigned) || assigned <= 0)
+            return;
+
+        GhostRolePlayerNum[released] = assigned - 1;
+        switch (CustomRoleManager.GetGhostRoleById(released).AssignedTeam)
+        {
+            case AssignedTeamType.Impostor: ImpostorGhostRolePlayerNum++; break;
+            case AssignedTeamType.Neutral: NeutralGhostRolePlayerNum++; break;
+            case AssignedTeamType.Crewmate: CrewmateGhostRolePlayerNum++; break;
+        }
+    }
+
     public static bool HandleAssign(ExPlayerControl player)
     {
         // バスカーの偽装死時は幽霊役職を配布しない
@@ -104,7 +131,15 @@ public class GhostAssignRole
             return false;
         }
 
-        var assignTeam = player.IsCrewmate() ? AssignedTeamType.Crewmate : player.IsNeutral() ? AssignedTeamType.Neutral : AssignedTeamType.Impostor;
+        AssignedTeamType assignTeam;
+        if (player.IsCrewmate())
+            assignTeam = AssignedTeamType.Crewmate;
+        else if (player.IsNeutral())
+            assignTeam = AssignedTeamType.Neutral;
+        else if (player.IsImpostor() && !player.IsMadRoles())
+            assignTeam = AssignedTeamType.Impostor;
+        else
+            return false;
         List<RoleOptionManager.GhostRoleOption> ghostRoles = new();
         foreach (var opt in RoleOptionManager.GhostRoleOptions)
         {
@@ -115,7 +150,6 @@ public class GhostAssignRole
         }
         var assignrole = Assing(ghostRoles);
         if (assignrole == GhostRoleId.None) return false;
-        GhostRolePlayerNum.AddOrUpdate(assignrole, 1);
         switch (assignTeam)
         {
             case AssignedTeamType.Impostor:
@@ -136,6 +170,7 @@ public class GhostAssignRole
 
         }
 
+        GhostRolePlayerNum.AddOrUpdate(assignrole, 1);
         player.RpcCustomSetGhostRoleInGame(assignrole);
         return true;
     }

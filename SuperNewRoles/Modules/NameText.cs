@@ -9,6 +9,7 @@ using SuperNewRoles.Roles;
 using SuperNewRoles.Roles.Ability;
 using SuperNewRoles.Roles.CrewMate;
 using SuperNewRoles.Roles.Impostor;
+using SuperNewRoles.Roles.Neutral;
 using UnityEngine;
 
 namespace SuperNewRoles.Modules;
@@ -130,19 +131,21 @@ public static class NameText
         string TaskText = "";
         try
         {
-            if (player.IsTaskTriggerRole())
+            if (player.Role == RoleId.MadJester)
+            {
+                var (complete, total) = ModHelpers.TaskCompletedData(player.Data);
+                if (total > 0)
+                {
+                    string requiredForFanaticism = SuperNewRoles.Roles.Madmates.MadJester.MadJesterCanKnowImpostors
+                        ? System.Math.Min(SuperNewRoles.Roles.Madmates.MadJester.MadJesterKnowImpostorTaskCount, total).ToString()
+                        : "—";
+                    TaskText += ModHelpers.Cs(Color.yellow, $"({(ModHelpers.IsComms() ? "?" : complete.ToString())}/{requiredForFanaticism}/{total})");
+                }
+            }
+            else if (player.IsTaskTriggerRole())
             {
                 var (complete, all) = player.GetAllTaskForShowProgress();
-                // MadJesterの場合は3つの数値を表示 (現在のタスク数/狂信発動タスク数/勝利タスク数)
-                if (player.Role == RoleId.MadJester)
-                {
-                    var madJesterWinRequiredTaskCount = SuperNewRoles.Roles.Madmates.MadJester.MadJesterWinRequiredTaskCount;
-                    TaskText += ModHelpers.Cs(Color.yellow, "(" + (ModHelpers.IsComms() ? "?" : complete.ToString()) + "/" + all.ToString() + "/" + madJesterWinRequiredTaskCount.ToString() + ")");
-                }
-                else
-                {
-                    TaskText += ModHelpers.Cs(Color.yellow, "(" + (ModHelpers.IsComms() ? "?" : complete.ToString()) + "/" + all.ToString() + ")");
-                }
+                TaskText += ModHelpers.Cs(Color.yellow, "(" + (ModHelpers.IsComms() ? "?" : complete.ToString()) + "/" + all.ToString() + ")");
             }
         }
         catch { }
@@ -183,6 +186,15 @@ public static class NameText
         UpdateVisible(player, hrg);
         NameTextUpdateEvent.Invoke(player, isRoleVisible);
         NameTextUpdateVisiableEvent.Invoke(player, isRoleVisible);
+
+        // モイラの公開色は役職の可視性にかかわらず、名前欄にだけ適用する。
+        if (player.GetAbility<MoiraMeetingAbility>() is { IsPubliclyRevealed: true })
+        {
+            var color = Moira.Instance.RoleColor;
+            player.cosmetics.nameText.color = color;
+            if (player.VoteArea != null)
+                player.VoteArea.NameText.color = color;
+        }
     }
     public static void SetCustomTaskCount(ExPlayerControl player, int completed, int total, bool showOnMeeting = false, bool showCompletedOnComms = false)
     {
